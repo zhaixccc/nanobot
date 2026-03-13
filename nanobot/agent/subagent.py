@@ -32,6 +32,9 @@ class SubagentManager:
         web_proxy: str | None = None,
         exec_config: "ExecToolConfig | None" = None,
         restrict_to_workspace: bool = False,
+        web_search_provider: str = "brave",
+        web_search_engine: str = "search_std",
+        zhipu_api_key: str | None = None,
     ):
         from nanobot.config.schema import ExecToolConfig
         self.provider = provider
@@ -42,6 +45,9 @@ class SubagentManager:
         self.web_proxy = web_proxy
         self.exec_config = exec_config or ExecToolConfig()
         self.restrict_to_workspace = restrict_to_workspace
+        self.web_search_provider = web_search_provider
+        self.web_search_engine = web_search_engine
+        self.zhipu_api_key = zhipu_api_key
         self._running_tasks: dict[str, asyncio.Task[None]] = {}
         self._session_tasks: dict[str, set[str]] = {}  # session_key -> {task_id, ...}
 
@@ -101,7 +107,13 @@ class SubagentManager:
                 restrict_to_workspace=self.restrict_to_workspace,
                 path_append=self.exec_config.path_append,
             ))
-            tools.register(WebSearchTool(api_key=self.brave_api_key, proxy=self.web_proxy))
+            tools.register(WebSearchTool(
+                api_key=self.brave_api_key,
+                proxy=self.web_proxy,
+                provider=self.web_search_provider,
+                engine=self.web_search_engine,
+                zhipu_api_key=self.zhipu_api_key,
+            ))
             tools.register(WebFetchTool(proxy=self.web_proxy))
             
             system_prompt = self._build_subagent_prompt()

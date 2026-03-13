@@ -351,11 +351,15 @@ def gateway(
         brave_api_key=config.tools.web.search.api_key or None,
         web_proxy=config.tools.web.proxy or None,
         exec_config=config.tools.exec,
+        acpx_config=config.tools.acpx,
         cron_service=cron,
         restrict_to_workspace=config.tools.restrict_to_workspace,
         session_manager=session_manager,
         mcp_servers=config.tools.mcp_servers,
         channels_config=config.channels,
+        web_search_provider=config.tools.web.search.provider,
+        web_search_engine=config.tools.web.search.engine,
+        zhipu_api_key=config.providers.zhipu.api_key or None,
     )
 
     # Set cron callback (needs agent)
@@ -534,10 +538,14 @@ def agent(
         brave_api_key=config.tools.web.search.api_key or None,
         web_proxy=config.tools.web.proxy or None,
         exec_config=config.tools.exec,
+        acpx_config=config.tools.acpx,
         cron_service=cron,
         restrict_to_workspace=config.tools.restrict_to_workspace,
         mcp_servers=config.tools.mcp_servers,
         channels_config=config.channels,
+        web_search_provider=config.tools.web.search.provider,
+        web_search_engine=config.tools.web.search.engine,
+        zhipu_api_key=config.providers.zhipu.api_key or None,
     )
 
     # Show spinner when logs are off (no output to miss); skip when logs are on

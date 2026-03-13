@@ -45,7 +45,7 @@ def _validate_url(url: str) -> tuple[bool, str]:
 
 
 class WebSearchTool(Tool):
-    """Search the web using Brave Search API."""
+    """Search the web using Brave Search or Zhipu Web Search API."""
 
     name = "web_search"
     description = "Search the web. Returns titles, URLs, and snippets."
@@ -58,17 +58,45 @@ class WebSearchTool(Tool):
         "required": ["query"]
     }
 
-    def __init__(self, api_key: str | None = None, max_results: int = 5, proxy: str | None = None):
+    def __init__(
+        self,
+        api_key: str | None = None,
+        max_results: int = 5,
+        proxy: str | None = None,
+        provider: str = "brave",
+        engine: str = "search_std",
+        zhipu_api_key: str | None = None,
+    ):
         self._init_api_key = api_key
         self.max_results = max_results
         self.proxy = proxy
+        self.provider = provider
+        self.engine = engine
+        self._zhipu_api_key = zhipu_api_key
 
     @property
     def api_key(self) -> str:
         """Resolve API key at call time so env/config changes are picked up."""
         return self._init_api_key or os.environ.get("BRAVE_API_KEY", "")
 
+    @property
+    def zhipu_api_key(self) -> str:
+        """Resolve Zhipu API key: prefer search.apiKey, fallback to env vars."""
+        # Priority: search-specific apiKey > zhipu provider key (via zhipu_api_key param) > env vars
+        if self._init_api_key:
+            return self._init_api_key
+        if self._zhipu_api_key:
+            return self._zhipu_api_key
+        return os.environ.get("ZHIPUAI_API_KEY", "") or os.environ.get("ZAI_API_KEY", "")
+
     async def execute(self, query: str, count: int | None = None, **kwargs: Any) -> str:
+        if self.provider == "zhipu":
+            return await self._search_zhipu(query, count)
+        else:
+            return await self._search_brave(query, count)
+
+    async def _search_brave(self, query: str, count: int | None = None) -> str:
+        """Search using Brave Search API."""
         if not self.api_key:
             return (
                 "Error: Brave Search API key not configured. Set it in "
@@ -78,7 +106,7 @@ class WebSearchTool(Tool):
 
         try:
             n = min(max(count or self.max_results, 1), 10)
-            logger.debug("WebSearch: {}", "proxy enabled" if self.proxy else "direct connection")
+            logger.debug("WebSearch (Brave): {}", "proxy enabled" if self.proxy else "direct connection")
             async with httpx.AsyncClient(proxy=self.proxy) as client:
                 r = await client.get(
                     "https://api.search.brave.com/res/v1/web/search",
@@ -103,6 +131,59 @@ class WebSearchTool(Tool):
             return f"Proxy error: {e}"
         except Exception as e:
             logger.error("WebSearch error: {}", e)
+            return f"Error: {e}"
+
+    async def _search_zhipu(self, query: str, count: int | None = None) -> str:
+        """Search using Zhipu Web Search API."""
+        if not self.zhipu_api_key:
+            return (
+                "Error: Zhipu API key not configured. Set it in "
+                "~/.nanobot/config.json under providers.zhipu.apiKey "
+                "(or export ZHIPUAI_API_KEY), then restart the gateway."
+            )
+
+        try:
+            n = min(max(count or self.max_results, 1), 50)
+            logger.debug("WebSearch (Zhipu): {}", "proxy enabled" if self.proxy else "direct connection")
+            
+            payload = {
+                "search_query": query,
+                "search_engine": self.engine,
+                "search_intent": False,
+                "count": n,
+                "content_size": "medium"
+            }
+            
+            async with httpx.AsyncClient(proxy=self.proxy, timeout=30.0) as client:
+                r = await client.post(
+                    "https://open.bigmodel.cn/api/paas/v4/web_search",
+                    json=payload,
+                    headers={
+                        "Authorization": f"Bearer {self.zhipu_api_key}",
+                        "Content-Type": "application/json"
+                    }
+                )
+                r.raise_for_status()
+
+            data = r.json()
+            results = data.get("search_result", [])[:n]
+            
+            if not results:
+                return f"No results for: {query}"
+
+            lines = [f"Results for: {query}\n"]
+            for i, item in enumerate(results, 1):
+                lines.append(f"{i}. {item.get('title', '')}\n   {item.get('link', '')}")
+                if media := item.get("media"):
+                    lines.append(f"   来源: {media}")
+                if content := item.get("content"):
+                    lines.append(f"   {content[:200]}")
+            return "\n".join(lines)
+        except httpx.ProxyError as e:
+            logger.error("WebSearch proxy error: {}", e)
+            return f"Proxy error: {e}"
+        except Exception as e:
+            logger.error("WebSearch (Zhipu) error: {}", e)
             return f"Error: {e}"
 
 

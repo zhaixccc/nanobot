@@ -306,8 +306,10 @@ class GatewayConfig(Base):
 class WebSearchConfig(Base):
     """Web search tool configuration."""
 
-    api_key: str = ""  # Brave Search API key
+    api_key: str = ""  # Brave Search API key (optional if using zhipu)
     max_results: int = 5
+    provider: str = "brave"  # "brave" or "zhipu"
+    engine: str = "search_std"  # For zhipu: search_std, search_pro, search_pro_sogou, search_pro_quark
 
 
 class WebToolsConfig(Base):
@@ -338,11 +340,32 @@ class MCPServerConfig(Base):
     tool_timeout: int = 30  # seconds before a tool call is cancelled
 
 
+class ACPXAgentConfig(Base):
+    """Custom ACP agent configuration."""
+
+    command: str = ""  # Command to run the ACP agent
+
+
+class ACPXConfig(Base):
+    """ACPX tool configuration for interacting with coding agents via ACP protocol."""
+
+    default_agent: str = "opencode"  # Default agent: opencode, codex, claude, cursor, etc.
+    default_permissions: Literal["approve-all", "approve-reads", "deny-all"] = "approve-reads"
+    non_interactive_permissions: Literal["deny", "fail"] = "deny"
+    auth_policy: Literal["skip", "fail"] = "skip"
+    ttl: int = 300  # Queue owner idle TTL in seconds
+    timeout: int = 300  # Default timeout in seconds
+    format: Literal["text", "json", "quiet"] = "json"
+    agents: dict[str, ACPXAgentConfig] = Field(default_factory=dict)  # Custom agents
+    auth: dict[str, str] = Field(default_factory=dict)  # Auth credentials
+
+
 class ToolsConfig(Base):
     """Tools configuration."""
 
     web: WebToolsConfig = Field(default_factory=WebToolsConfig)
     exec: ExecToolConfig = Field(default_factory=ExecToolConfig)
+    acpx: ACPXConfig = Field(default_factory=ACPXConfig)
     restrict_to_workspace: bool = False  # If true, restrict all tool access to workspace directory
     mcp_servers: dict[str, MCPServerConfig] = Field(default_factory=dict)
 

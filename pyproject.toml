@@ -78,6 +78,9 @@ packages = ["nanobot"]
 [tool.hatch.build.targets.wheel.sources]
 "nanobot" = "nanobot"
 
+[tool.hatch.metadata]
+allow-direct-references = true
+
 # Include non-Python files in skills and templates
 [tool.hatch.build]
 include = [
